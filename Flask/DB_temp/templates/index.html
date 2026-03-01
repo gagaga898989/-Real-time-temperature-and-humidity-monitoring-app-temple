@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>温度・湿度モニター</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+</head>
+<body>
+    <h1>温度・湿度モニター</h1>
+
+    <!-- 温度グラフ -->
+    <h2>温度グラフ</h2>
+    <canvas id="temperatureChart" width="400" height="200"></canvas>
+
+    <!-- 湿度グラフ -->
+    <h2>湿度グラフ</h2>
+    <canvas id="humidityChart" width="400" height="200"></canvas>
+
+    <!-- コントロールボタン -->
+    <form action="/start" method="POST" id="start-form">
+        <button type="submit">データ収集開始</button>
+    </form>
+
+    <form action="/stop" method="POST" id="stop-form">
+        <button type="submit">データ収集停止</button>
+    </form>
+
+    <script>
+        const socket = io();
+
+        // 温度グラフの設定
+        const tempCtx = document.getElementById('temperatureChart').getContext('2d');
+        const temperatureChart = new Chart(tempCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: '温度 (℃)',
+                        data: [],
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        borderWidth: 1,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: {
+                        title: {
+                            display: true,
+                            text: '時間'
+                        }
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: '温度 (℃)'
+                        },
+                        ticks: {
+                            stepSize: 0.3, // 温度の値を0.1単位に
+                            callback: function (value) {
+                                return `${value}℃`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 湿度グラフの設定
+        const humCtx = document.getElementById('humidityChart').getContext('2d');
+        const humidityChart = new Chart(humCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: '湿度 (%)',
+                        data: [],
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: {
+                        title: {
+                            display: true,
+                            text: '時間'
+                        }
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: '湿度 (%)'
+                        },
+                        ticks: {
+                            stepSize: 0.1, // 湿度の値を0.1単位に
+                            callback: function (value) {
+                                return `${value}%`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // リアルタイムデータ更新
+        socket.on("new_data", function (data) {
+            const timeLabel = data.time;
+
+            // 温度グラフの更新
+            temperatureChart.data.labels.push(timeLabel);
+            temperatureChart.data.datasets[0].data.push(data.temp);
+            if (temperatureChart.data.labels.length > 20) {
+                temperatureChart.data.labels.shift();
+                temperatureChart.data.datasets[0].data.shift();
+            }
+            temperatureChart.update();
+
+            // 湿度グラフの更新
+            humidityChart.data.labels.push(timeLabel);
+            humidityChart.data.datasets[0].data.push(data.hum);
+            if (humidityChart.data.labels.length > 20) {
+                humidityChart.data.labels.shift();
+                humidityChart.data.datasets[0].data.shift();
+            }
+            humidityChart.update();
+        });
+
+        // データ収集開始ボタン
+        document.getElementById('start-form').onsubmit = function (e) {
+            e.preventDefault();
+            fetch('/start', { method: 'POST' });
+        };
+
+        // データ収集停止ボタン
+        document.getElementById('stop-form').onsubmit = function (e) {
+            e.preventDefault();
+            fetch('/stop', { method: 'POST' });
+        };
+    </script>
+</body>
+</html>
